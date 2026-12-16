@@ -1,0 +1,430 @@
+diff -ruN -x __pycache__ -x .pytest_cache ../x/unified/CMOS-GeniusBrain-Unified-v0.1/README.md CMOS-GeniusBrain-Unified-v0.2/README.md
+--- ../x/unified/CMOS-GeniusBrain-Unified-v0.1/README.md	2026-12-16 19:40:34.000000000 -0600
++++ CMOS-GeniusBrain-Unified-v0.2/README.md	2026-12-16 15:04:21.353141046 -0600
+@@ -1,6 +1,6 @@
+ # CMOS + Genius Brain — Unified Intelligent Music Instrument
+ 
+-**Integration foundation:** v0.1 (2026-12-16)  
++**Integration foundation:** v0.2 (2026-12-16)  
+ **Status:** source-preserving integration package; not yet a single compiled plugin.
+ 
+ This package brings together two complementary projects:
+@@ -16,6 +16,16 @@
+ 
+ The current CMOS plugin is a stereo audio effect (`acceptsMidi() == false`, `producesMidi() == false`). Although its documentation describes input stems, the inspected processor exposes a stereo main input and stereo output, not a multi-track DAW mixer. The first safe integration should therefore use a DAW-mediated workflow rather than calling Python from the audio callback.
+ 
++## v0.2 addition: session export (milestone U02, Genius Brain side)
++
++`python -m genius_brain export-session --out DIR [--key D --mode phrygian --tempo 72 --seed 7 --sr 44100]`
++writes `midi/<track>.mid`, `audio/<track>.wav`, a stereo `audio/mix.wav` and `session.json`
++following `integration/session-contract.md`. `python -m genius_brain verify-session DIR` is the
++consumer-side check (schema, path confinement, SHA-256; any missing or mismatched file is a hard
++error). Implemented in `genius-brain-instrument/src/genius_brain/instrument/session.py`, covered by
++`tests/test_session.py` (19 tests; whole suite 79 passed). Same inputs give the same session id and file hashes.
++Steps 4-6 of the milestone below (DAW import, CMOS insert, loudness comparison) are still manual and NOT RUN.
++
+ ## Product architecture
+ 
+ ```text
+@@ -73,7 +83,8 @@
+ 
+ ## Verified audit evidence
+ 
+-- `genius-brain-instrument`: **60 tests passed** with pytest in the supplied environment.
++- `genius-brain-instrument`: **79 tests passed** with pytest (60 original + 19 session-export tests).
++- `ruff check src tests`: 24 findings in this tree; upstream CI reported 22 (`make lint`). None are in the new session code. NOT fixed here.
+ - CMOS CMake build: **NOT RUN**. JUCE 8 was not present beside the extracted source, and the archive itself does not contain JUCE.
+ - VST3/AU host validation: **NOT RUN**.
+ - Cross-project runtime integration: **NOT IMPLEMENTED** in this v0.1 package.
+@@ -92,7 +103,7 @@
+ ## Recommended milestones
+ 
+ - **U01 — Contract & reproducible builds:** freeze the interchange schema, pin JUCE, build both projects independently, retain separate CI.
+-- **U02 — Genius Brain export adapter:** export role-labelled stems, MIDI, session manifest, hashes and provenance.
++- **U02 — Genius Brain export adapter (implemented in v0.2; DAW steps not run):** export role-labelled stems, MIDI, session manifest, hashes and provenance.
+ - **U03 — CMOS preset/parameter mapping:** define a versioned mapping from Genius Brain role/preset intent to CMOS parameters; validate ranges and defaults.
+ - **U04 — DAW end-to-end workflow:** load generated MIDI/stems, apply CMOS, render output, compare deterministic metadata and audio metrics.
+ - **U05 — Unified control surface:** one desktop workflow for intent, generation, arrangement handoff and mix settings.
+diff -ruN -x __pycache__ -x .pytest_cache ../x/unified/CMOS-GeniusBrain-Unified-v0.1/genius-brain-instrument/src/genius_brain/__main__.py CMOS-GeniusBrain-Unified-v0.2/genius-brain-instrument/src/genius_brain/__main__.py
+--- ../x/unified/CMOS-GeniusBrain-Unified-v0.1/genius-brain-instrument/src/genius_brain/__main__.py	2026-12-16 19:39:54.000000000 -0600
++++ CMOS-GeniusBrain-Unified-v0.2/genius-brain-instrument/src/genius_brain/__main__.py	2026-12-16 15:02:10.153735004 -0600
+@@ -46,6 +46,18 @@
+                    help="default: the style's suggested loudness, else -16")
+     e.add_argument("--vocal-style", default=None,
+                    help="Secret Voice strip for lead/rap stems; see `styles`")
++    x = sub.add_parser("export-session",
++                       help="write MIDI + WAV stems + session.json for a DAW/CMOS handoff")
++    x.add_argument("--out", default="session_out")
++    x.add_argument("--key", default="D")
++    x.add_argument("--mode", default="phrygian")
++    x.add_argument("--tempo", type=float, default=72.0)
++    x.add_argument("--seed", type=int, default=7)
++    x.add_argument("--vocal", choices=["none", "singer", "biggie"], default="none")
++    x.add_argument("--sr", type=int, default=44100)
++    x.add_argument("--target-lufs", type=float, default=-16.0)
++    vs = sub.add_parser("verify-session", help="validate a session directory against session.json")
++    vs.add_argument("dir")
+     sub.add_parser("styles", help="list the Secret Voice vocal styles")
+     v = sub.add_parser("verify", help="verify an output folder against its manifest.json")
+     v.add_argument("dir")
+@@ -56,6 +68,18 @@
+             lu = st.get("suggested_lufs")
+             print(f"{st['id']:26s} {st['name']:30s} {('%g LUFS' % lu) if lu else '-':>10s}  {st['origin']}")
+         return 0
++    if a.cmd == "export-session":
++        from .instrument.enigma import EnigmaSpec, compose
++        from .instrument.session import export_session
++        man = export_session(compose(EnigmaSpec(a.key, a.mode, a.tempo, a.seed, vocal=a.vocal)),
++                             Path(a.out), a.sr, a.target_lufs)
++        print(f"{man['session_id']}: {len(man['tracks'])} tracks -> {a.out}/session.json")  # type: ignore[arg-type]
++        return 0
++    if a.cmd == "verify-session":
++        from .instrument.session import validate_session
++        probs = validate_session(Path(a.dir))
++        print("OK" if not probs else "\n".join(probs))
++        return 1 if probs else 0
+     if a.cmd == "verify":
+         from .instrument.safeio import verify_manifest
+         probs = verify_manifest(Path(a.dir))
+diff -ruN -x __pycache__ -x .pytest_cache ../x/unified/CMOS-GeniusBrain-Unified-v0.1/genius-brain-instrument/src/genius_brain/instrument/session.py CMOS-GeniusBrain-Unified-v0.2/genius-brain-instrument/src/genius_brain/instrument/session.py
+--- ../x/unified/CMOS-GeniusBrain-Unified-v0.1/genius-brain-instrument/src/genius_brain/instrument/session.py	1969-12-31 18:00:00.000000000 -0600
++++ CMOS-GeniusBrain-Unified-v0.2/genius-brain-instrument/src/genius_brain/instrument/session.py	2026-12-16 15:05:19.073857401 -0600
+@@ -0,0 +1,191 @@
++"""Session export and validation for the CMOS handoff (integration/session-contract.md, v1.0).
++
++Writes role-labelled MIDI and WAV stems plus ``session.json`` (SHA-256 of every referenced
++file, generator config, seed, ledger summary). ``validate_session`` is the consumer-side
++check the contract requires: every path confined, every hash verified, nothing skipped.
++Descriptive interchange only: CMOS v1.0.0 does not read this file."""
++from __future__ import annotations
++
++import hashlib
++import json
++import re
++from datetime import UTC, datetime
++from pathlib import Path
++
++from .enigma import CHANNEL, PROGRAM, Song
++from .fx import normalize
++from .midi import to_smf_multitrack
++from .mixer import motif_mix
++from .safeio import UnsafePath, atomic_write_bytes, atomic_write_text, safe_join, sha256_file
++from .synth import wav_bytes, wav_bytes_stereo
++
++SCHEMA_VERSION = "1.0"
++PRODUCER_NAME = "Genius Brain Instrument"
++PRODUCER_VERSION = "0.1.0"
++MANIFEST_NAME = "session.json"
++
++# Contract roles; the mixer's own role map uses the same pad/bass/pulse/lead/rap grouping.
++TRACK_ROLE = {"pad": "keys", "bass": "bass", "pulse": "guitar", "lead": "lead", "rap": "vocal"}
++TRACK_DISPLAY = {"pad": "Pad", "bass": "Bass", "pulse": "Pulse", "lead": "Lead", "rap": "Rap"}
++# Names must match the CMOS v1.0.0 preset table in CMOS-VST3/README.md.
++CMOS_PRESET = {"keys": "Clean Console", "bass": "Warm Tape", "guitar": "Clean Console",
++               "lead": "Clean Console", "vocal": "Clean Console", "mix_bus": "Punchy Bus"}
++CMOS_PRESETS = frozenset({"Clean Console", "Punchy Bus", "Warm Tape", "Broadcast", "STANK FUNK"})
++
++_SHA = re.compile(r"^[0-9a-f]{64}$")
++_ISO_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
++
++
++def session_id(song: Song, sr: int) -> str:
++    """Stable id derived from the generator config, so the same inputs give the same id."""
++    s = song.spec
++    cfg = json.dumps({"k": s.key, "m": s.mode, "t": s.tempo, "seed": s.seed, "v": s.vocal,
++                      "sr": sr, "sec": [(x.name, x.bars, x.density) for x in s.sections]},
++                     sort_keys=True)
++    return f"enigma-{s.seed}-{hashlib.sha256(cfg.encode()).hexdigest()[:10]}"
++
++
++def export_session(song: Song, out: Path, sr: int = 44100, target_lufs: float = -16.0,
++                   created_utc: str | None = None) -> dict[str, object]:
++    """Write midi/, audio/ and session.json under ``out``; return the manifest."""
++    if sr <= 0:
++        raise ValueError("sample rate must be positive")
++    out.mkdir(parents=True, exist_ok=True)
++    stems = song.render_stems(sr)
++    tracks: list[dict[str, object]] = []
++    for i, name in enumerate(n for n in song.tracks if song.tracks[n]):
++        role = TRACK_ROLE[name]
++        mid = f"midi/{name}.mid"
++        wav = f"audio/{name}.wav"
++        atomic_write_bytes(safe_join(out, mid), to_smf_multitrack(
++            [(name, CHANNEL[name], PROGRAM[name], song.tracks[name])], song.spec.tempo))
++        atomic_write_bytes(safe_join(out, wav), wav_bytes(normalize(stems[name]), sr))
++        tracks.append({
++            "track_id": f"track-{i + 1:03d}", "name": TRACK_DISPLAY[name], "role": role,
++            "midi_file": mid, "audio_file": wav,
++            "sha256": {mid: sha256_file(safe_join(out, mid)),
++                       wav: sha256_file(safe_join(out, wav))},
++            "gain_db": 0.0, "pan": 0.0, "suggested_cmos_preset": CMOS_PRESET[role],
++        })
++    left, right, rep = motif_mix(stems, sr, target_lufs=target_lufs)
++    mix = "audio/mix.wav"
++    atomic_write_bytes(safe_join(out, mix), wav_bytes_stereo(left, right, sr))
++    tracks.append({
++        "track_id": f"track-{len(tracks) + 1:03d}", "name": "Mix", "role": "mix_bus",
++        "audio_file": mix, "sha256": {mix: sha256_file(safe_join(out, mix))},
++        "gain_db": 0.0, "pan": 0.0, "suggested_cmos_preset": CMOS_PRESET["mix_bus"],
++    })
++    s = song.spec
++    manifest: dict[str, object] = {
++        "schema_version": SCHEMA_VERSION,
++        "session_id": session_id(song, sr),
++        "created_utc": created_utc or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
++        "producer": {"name": PRODUCER_NAME, "version": PRODUCER_VERSION},
++        "tempo_bpm": float(s.tempo),
++        "meter": {"numerator": 4, "denominator": 4},
++        "sample_rate_hz": sr,
++        "tracks": tracks,
++        "provenance": {
++            "gear": [str(x["gear"]) for x in song.sections],
++            "ledger_verified": song.ledger.verify(),
++            "ledger_entries": len(song.ledger.entries),
++            "ledger_head": (song.ledger.entries[-1].get("hash") if song.ledger.entries else None),
++            "seed": s.seed,
++            "config": {"key": s.key, "mode": s.mode, "tempo": s.tempo, "vocal": s.vocal,
++                       "target_lufs": target_lufs, "mixer": "motif"},
++            "mix_report": rep,
++            "notes": "Descriptive interchange data; CMOS v1.0.0 does not parse this file.",
++        },
++    }
++    atomic_write_text(safe_join(out, MANIFEST_NAME), json.dumps(manifest, indent=2))
++    return manifest
++
++
++def _num(v: object) -> bool:
++    return isinstance(v, (int, float)) and not isinstance(v, bool)
++
++
++def validate_session(session_dir: Path) -> list[str]:
++    """Return problems (empty = valid). Any missing or mismatched file is a hard error."""
++    try:
++        man = json.loads(safe_join(session_dir, MANIFEST_NAME).read_text())
++    except (OSError, ValueError, UnsafePath) as exc:
++        return [f"{MANIFEST_NAME} unreadable: {exc}"]
++    if not isinstance(man, dict):
++        return [f"{MANIFEST_NAME} is not an object"]
++    p: list[str] = []
++    if man.get("schema_version") != SCHEMA_VERSION:
++        p.append(f"unsupported schema_version {man.get('schema_version')!r}")
++    if not isinstance(man.get("session_id"), str) or not man.get("session_id"):
++        p.append("session_id must be a non-empty string")
++    cu = man.get("created_utc")
++    if not (isinstance(cu, str) and _ISO_UTC.match(cu)):
++        p.append("created_utc must be ISO-8601 UTC (YYYY-MM-DDTHH:MM:SSZ)")
++    prod = man.get("producer")
++    if not (isinstance(prod, dict) and prod.get("name") and prod.get("version")):
++        p.append("producer needs name and version")
++    t = man.get("tempo_bpm")
++    if not (_num(t) and t > 0):  # type: ignore[operator]
++        p.append("tempo_bpm must be a positive number")
++    meter = man.get("meter")
++    if not (isinstance(meter, dict) and all(isinstance(meter.get(k), int) and meter[k] > 0
++                                            for k in ("numerator", "denominator"))):
++        p.append("meter needs positive integer numerator and denominator")
++    sr = man.get("sample_rate_hz")
++    if not (isinstance(sr, int) and not isinstance(sr, bool) and sr > 0):
++        p.append("sample_rate_hz must be a positive integer")
++    if not isinstance(man.get("provenance"), dict):
++        p.append("provenance must be an object")
++    tracks = man.get("tracks")
++    if not isinstance(tracks, list) or not tracks:
++        return p + ["tracks must be a non-empty array"]
++    seen: set[str] = set()
++    for i, tr in enumerate(tracks):
++        tag = f"tracks[{i}]"
++        if not isinstance(tr, dict):
++            p.append(f"{tag} is not an object")
++            continue
++        for k in ("track_id", "name", "role"):
++            if not isinstance(tr.get(k), str) or not tr.get(k):
++                p.append(f"{tag}.{k} must be a non-empty string")
++        tid = tr.get("track_id")
++        if isinstance(tid, str):
++            if tid in seen:
++                p.append(f"{tag}: duplicate track_id {tid!r}")
++            seen.add(tid)
++        files = [tr[k] for k in ("midi_file", "audio_file") if k in tr]
++        if not files:
++            p.append(f"{tag} needs midi_file and/or audio_file")
++        hashes = tr.get("sha256")
++        if not isinstance(hashes, dict):
++            p.append(f"{tag}.sha256 must be an object")
++            hashes = {}
++        for k in ("gain_db", "pan"):
++            if k in tr and not _num(tr[k]):
++                p.append(f"{tag}.{k} must be a number")
++        if "pan" in tr and _num(tr["pan"]) and not -1.0 <= tr["pan"] <= 1.0:
++            p.append(f"{tag}.pan must be within [-1, 1]")
++        if "suggested_cmos_preset" in tr and tr["suggested_cmos_preset"] not in CMOS_PRESETS:
++            p.append(f"{tag}.suggested_cmos_preset {tr['suggested_cmos_preset']!r} is not a "
++                     "CMOS v1.0.0 preset")
++        for name in files:
++            if not isinstance(name, str):
++                p.append(f"{tag}: file name must be a string")
++                continue
++            want = hashes.get(name)
++            if not (isinstance(want, str) and _SHA.match(want)):
++                p.append(f"{tag}: missing or malformed sha256 for {name}")
++                continue
++            try:
++                fp = safe_join(session_dir, name)
++            except UnsafePath as exc:
++                p.append(f"{tag}: unsafe path {name!r}: {exc}")
++                continue
++            if not fp.is_file():
++                p.append(f"{tag}: missing file {name}")
++            elif sha256_file(fp) != want:
++                p.append(f"{tag}: hash mismatch {name}")
++        extra = set(hashes) - set(files)
++        if extra:
++            p.append(f"{tag}: sha256 lists unreferenced files {sorted(extra)}")
++    return p
+diff -ruN -x __pycache__ -x .pytest_cache ../x/unified/CMOS-GeniusBrain-Unified-v0.1/genius-brain-instrument/tests/test_session.py CMOS-GeniusBrain-Unified-v0.2/genius-brain-instrument/tests/test_session.py
+--- ../x/unified/CMOS-GeniusBrain-Unified-v0.1/genius-brain-instrument/tests/test_session.py	1969-12-31 18:00:00.000000000 -0600
++++ CMOS-GeniusBrain-Unified-v0.2/genius-brain-instrument/tests/test_session.py	2026-12-16 15:04:21.285855334 -0600
+@@ -0,0 +1,128 @@
++import json
++import os
++from pathlib import Path
++
++import pytest
++
++from genius_brain.instrument import EnigmaSpec, SectionSpec, compose
++from genius_brain.instrument.session import (
++    CMOS_PRESETS,
++    MANIFEST_NAME,
++    export_session,
++    validate_session,
++)
++
++TINY = (SectionSpec("intro", 1, 0.25), SectionSpec("verse", 2, 0.6), SectionSpec("outro", 1, 0.2))
++STAMP = "2026-12-16T00:00:00Z"
++
++
++@pytest.fixture(scope="module")
++def sess(tmp_path_factory):
++    out = tmp_path_factory.mktemp("sess")
++    man = export_session(compose(EnigmaSpec(sections=TINY, seed=3)), out, sr=8000,
++                         created_utc=STAMP)
++    return out, man
++
++
++def fresh(tmp_path, seed=3):
++    return export_session(compose(EnigmaSpec(sections=TINY, seed=seed)), tmp_path, sr=8000,
++                          created_utc=STAMP)
++
++
++def edit(out: Path, fn):
++    p = out / MANIFEST_NAME
++    m = json.loads(p.read_text())
++    fn(m)
++    p.write_text(json.dumps(m))
++
++
++def test_export_validates_and_has_contract_fields(sess):
++    out, man = sess
++    assert validate_session(out) == []
++    for k in ("schema_version", "session_id", "created_utc", "producer", "tempo_bpm", "meter",
++              "sample_rate_hz", "tracks", "provenance"):
++        assert k in man
++    roles = [t["role"] for t in man["tracks"]]
++    assert roles[-1] == "mix_bus" and "bass" in roles and "keys" in roles
++    assert man["provenance"]["ledger_verified"] is True
++    assert man["provenance"]["seed"] == 3
++    assert all(t["suggested_cmos_preset"] in CMOS_PRESETS for t in man["tracks"])
++    for t in man["tracks"]:
++        for f in t["sha256"]:
++            assert (out / f).is_file()
++    assert (out / "midi" / "pad.mid").read_bytes()[:4] == b"MThd"
++
++
++def test_deterministic_for_same_inputs(tmp_path):
++    a, b = tmp_path / "a", tmp_path / "b"
++    ma, mb = fresh(a), fresh(b)
++    assert ma["session_id"] == mb["session_id"]
++    assert [t["sha256"] for t in ma["tracks"]] == [t["sha256"] for t in mb["tracks"]]
++    assert fresh(tmp_path / "c", seed=4)["session_id"] != ma["session_id"]
++
++
++def test_hash_mismatch_and_missing_file_are_hard_errors(tmp_path):
++    fresh(tmp_path)
++    (tmp_path / "audio" / "bass.wav").write_bytes(b"tampered")
++    assert any("hash mismatch audio/bass.wav" in x for x in validate_session(tmp_path))
++    (tmp_path / "midi" / "pad.mid").unlink()
++    assert any("missing file midi/pad.mid" in x for x in validate_session(tmp_path))
++
++
++@pytest.mark.parametrize("bad", ["../evil.wav", "/etc/passwd", "audio/\x00x.wav"])
++def test_unsafe_paths_rejected(tmp_path, bad):
++    fresh(tmp_path)
++
++    def f(m):
++        t = m["tracks"][0]
++        t["audio_file"] = bad
++        t["sha256"] = {bad: "0" * 64, t["midi_file"]: t["sha256"][t["midi_file"]]}
++    edit(tmp_path, f)
++    assert any("unsafe path" in x for x in validate_session(tmp_path))
++
++
++def test_symlink_escape_rejected(tmp_path):
++    fresh(tmp_path)
++    outside = tmp_path.parent / f"{tmp_path.name}-outside"
++    outside.mkdir()
++    (outside / "x.wav").write_bytes(b"x")
++    os.symlink(outside, tmp_path / "link")
++
++    def f(m):
++        t = m["tracks"][0]
++        t["audio_file"] = "link/x.wav"
++        t["sha256"]["link/x.wav"] = "0" * 64
++    edit(tmp_path, f)
++    assert any("symlink" in x for x in validate_session(tmp_path))
++
++
++@pytest.mark.parametrize("mutate,needle", [
++    (lambda m: m.update(schema_version="2.0"), "schema_version"),
++    (lambda m: m.update(tempo_bpm=0), "tempo_bpm"),
++    (lambda m: m.update(sample_rate_hz=0), "sample_rate_hz"),
++    (lambda m: m.update(created_utc="yesterday"), "created_utc"),
++    (lambda m: m.update(tracks=[]), "tracks"),
++    (lambda m: m["tracks"][0].update(pan=2), "pan"),
++    (lambda m: m["tracks"][0].update(suggested_cmos_preset="Nope"), "preset"),
++    (lambda m: m["tracks"][0].pop("midi_file") and m["tracks"][0].pop("audio_file"), "needs"),
++    (lambda m: m["tracks"][1].update(track_id=m["tracks"][0]["track_id"]), "duplicate"),
++    (lambda m: m["tracks"][0]["sha256"].update({"audio/pad.wav": "zz"}), "malformed"),
++])
++def test_schema_violations(tmp_path, mutate, needle):
++    fresh(tmp_path)
++    edit(tmp_path, mutate)
++    assert any(needle in x for x in validate_session(tmp_path))
++
++
++def test_unreadable_manifest(tmp_path):
++    assert any("unreadable" in x for x in validate_session(tmp_path))
++    (tmp_path / MANIFEST_NAME).write_text("[1]")
++    assert validate_session(tmp_path) == [f"{MANIFEST_NAME} is not an object"]
++
++
++def test_example_manifest_placeholders_fail_validation(tmp_path):
++    ex = Path(__file__).resolve().parents[2] / "integration" / "session-manifest.example.json"
++    if ex.exists():  # the shipped example must never pass as real evidence
++        (tmp_path / MANIFEST_NAME).write_text(ex.read_text())
++        probs = validate_session(tmp_path)
++        assert probs and any("sha256" in x for x in probs)
+diff -ruN -x __pycache__ -x .pytest_cache ../x/unified/CMOS-GeniusBrain-Unified-v0.1/integration/session-contract.md CMOS-GeniusBrain-Unified-v0.2/integration/session-contract.md
+--- ../x/unified/CMOS-GeniusBrain-Unified-v0.1/integration/session-contract.md	2026-12-16 19:40:34.000000000 -0600
++++ CMOS-GeniusBrain-Unified-v0.2/integration/session-contract.md	2026-12-16 15:04:21.348643642 -0600
+@@ -28,5 +28,11 @@
+ - Record generator version, configuration and random seed when applicable.
+ - No network access is required to consume a session.
+ 
++## Reference implementation
++Producer and validator: `genius-brain-instrument/src/genius_brain/instrument/session.py`
++(`export-session`, `verify-session`). The manifest file is `session.json` at the session root.
++`suggested_cmos_preset` must be one of the CMOS v1.0.0 presets: Clean Console, Punchy Bus,
++Warm Tape, Broadcast, STANK FUNK. Extra `provenance` keys (seed, config, mix_report) are allowed.
++
+ ## Current limitation
+ CMOS v1.0.0 does not parse this manifest. A future adapter or DAW-side script must implement the contract and be tested separately. The present contract enables deterministic interchange planning without claiming runtime support.
