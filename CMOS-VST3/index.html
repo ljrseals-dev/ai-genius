@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CMOS — Motif Automix VST3</title>
+<style>
+:root{
+  --bg0:#0d0d0c;--bg1:#141412;--bg2:#1c1c1a;--bg3:#252522;--bg4:#2e2e2b;
+  --border:#ffffff14;--border2:#ffffff22;--border3:#ffffff38;
+  --text0:#f0ede8;--text1:#b4b2a9;--text2:#888780;--text3:#5f5e5a;
+  --green:#639922;--green-bg:#17340414;--amber:#BA7517;--amber-bg:#41240214;
+  --red:#e24b4a;--red-bg:#50131314;--blue:#185FA5;--blue-bg:#042c5314;
+  --purple:#7F77DD;--teal:#1D9E75;--coral:#D85A30;--pink:#D4537E;
+  --font-mono:'Menlo','Consolas','Monaco',monospace;
+  --r4:4px;--r8:8px;--r12:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--text0);font-family:var(--font-mono);font-size:11px;min-height:100vh}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+
+/* ── NAV ── */
+#nav{display:flex;align-items:center;gap:0;background:var(--bg1);border-bottom:0.5px solid var(--border2);padding:0 10px;height:36px;overflow-x:auto}
+.nav-logo{font-size:13px;font-weight:500;letter-spacing:.12em;margin-right:16px;flex-shrink:0}
+.nav-logo em{font-style:normal;color:var(--amber);font-size:9px;margin-left:4px}
+.nav-tab{padding:0 12px;height:36px;line-height:36px;font-size:9px;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;flex-shrink:0;transition:color .15s,border-color .15s}
+.nav-tab:hover{color:var(--text0)}
+.nav-tab.active{color:var(--text0);border-bottom-color:var(--amber)}
+.nav-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.nav-stat{font-size:9px;color:var(--text2);letter-spacing:.04em}
+
+/* ── PANELS ── */
+.panel{display:none}
+.panel.active{display:block}
+
+/* ── PLUGIN UI PANEL ── */
+#plugin{background:var(--bg0);padding:8px}
+#plugin-inner{border:0.5px solid var(--border2);border-radius:var(--r12);overflow:hidden;max-width:960px;margin:0 auto}
+
+/* Header */
+#ph{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border-bottom:0.5px solid var(--border2);flex-wrap:wrap}
+#plogo{font-size:14px;font-weight:500;letter-spacing:.14em}
+#plogo em{font-style:normal;font-size:9px;color:var(--amber);margin-left:4px}
+select#ppr{font-family:var(--font-mono);font-size:10px;padding:3px 6px;border:0.5px solid var(--border2);border-radius:var(--r8);background:var(--bg1);color:var(--text0);cursor:pointer}
+.pbtn{font-family:var(--font-mono);font-size:9px;padding:3px 8px;border:0.5px solid var(--border2);border-radius:var(--r8);background:transparent;color:var(--text2);cursor:pointer;letter-spacing:.06em;transition:background .1s,color .1s}
+.pbtn:hover{background:var(--bg3)}
+.pbtn.pon{background:var(--green-bg);color:var(--green);border-color:var(--green)}
+.pbtn.pstank{background:var(--red-bg);color:var(--red);border-color:var(--red)}
+
+/* Channel strips */
+#pbd{display:flex;border-bottom:0.5px solid var(--border2);overflow-x:auto}
+.pch{display:flex;flex-direction:column;align-items:center;width:58px;min-width:58px;padding:6px 2px 5px;border-right:0.5px solid var(--border);background:var(--bg1);transition:background .15s;cursor:default}
+.pch:hover{background:var(--bg2)}
+.pch.pstank-ch{background:var(--amber-bg)}
+.pchl{font-size:9px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;text-align:center;font-weight:500}
+.pvuw{width:42px;height:68px;display:flex;gap:2px;margin-bottom:3px}
+.pvub{flex:1;background:var(--bg3);border-radius:2px;overflow:hidden;display:flex;flex-direction:column-reverse}
+.pvuf{width:100%;border-radius:2px 2px 0 0;transition:height .04s linear}
+.pgrw{width:42px;height:5px;background:var(--bg3);border-radius:2px;overflow:hidden;margin-bottom:4px}
+.pgrf{height:100%;border-radius:2px;background:var(--blue);transition:width .06s linear}
+.pfw{height:76px;width:20px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+input[type=range].pfad{-webkit-appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;width:20px;height:76px;cursor:pointer;accent-color:var(--green)}
+.ppw{width:48px;display:flex;align-items:center;gap:2px;margin-bottom:4px;font-size:8px;color:var(--text3)}
+input[type=range].ppan{flex:1;accent-color:var(--blue)}
+.pmds{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;margin-bottom:3px}
+.pmod{font-size:8px;padding:1px 3px;border:0.5px solid var(--border);border-radius:3px;cursor:pointer;color:var(--text3);background:transparent;font-family:var(--font-mono);transition:color .1s,border-color .1s}
+.pmod.pon{color:var(--amber);border-color:var(--amber)}
+.pdb{font-size:9px;color:var(--text1);text-align:center}
+
+/* Master */
+#pmst{width:96px;min-width:96px;padding:7px 5px;background:var(--bg2);border-left:0.5px solid var(--border2);display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.pmsl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:5px}
+.pmsvu{width:72px;height:68px;display:flex;gap:3px;margin-bottom:5px}
+.plufsrow{width:74px;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+.plufsl{font-size:8px;color:var(--text3)}
+.plufsv{font-size:12px;color:var(--text0);font-weight:500}
+
+/* Analysis */
+#panal{display:flex;border-top:0.5px solid var(--border)}
+#pspec{flex:1;padding:6px;border-right:0.5px solid var(--border);min-width:0}
+#pgo{width:124px;min-width:124px;padding:6px;border-right:0.5px solid var(--border)}
+#pstats{width:160px;min-width:160px;padding:8px;background:var(--bg2);display:flex;flex-direction:column;gap:6px}
+.pstat-l{font-size:8px;color:var(--text3);margin-bottom:1px;text-transform:uppercase;letter-spacing:.05em}
+.pstat-v{font-size:15px;font-weight:500;color:var(--text0)}
+.pstat-u{font-size:9px;color:var(--text3)}
+
+/* Timeline */
+#ptl{padding:6px 10px;display:flex;align-items:center;gap:5px;overflow-x:auto;background:var(--bg1);border-top:0.5px solid var(--border2)}
+#ptl::-webkit-scrollbar{height:3px}#ptl::-webkit-scrollbar-track{background:transparent}#ptl::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.psec{padding:2px 7px;border-radius:var(--r8);font-size:9px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:opacity .15s}
+.psec:hover{opacity:.75}
+.psec.pact{outline:1.5px solid currentColor;outline-offset:1px}
+
+/* ── CLI PANEL ── */
+#cli-panel{padding:16px;max-width:900px;margin:0 auto}
+.cli-section{background:var(--bg1);border:0.5px solid var(--border2);border-radius:var(--r12);margin-bottom:12px;overflow:hidden}
+.cli-shead{padding:8px 12px;background:var(--bg2);border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text1)}
+.cli-sbody{padding:12px}
+.cli-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.cli-field label{font-size:9px;color:var(--text3);display:block;margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em}
+.cli-field input,.cli-field select{width:100%;font-family:var(--font-mono);font-size:10px;padding:4px 8px;border:0.5px solid var(--border2);border-radius:var(--r4);background:var(--bg3);color:var(--text0);outline:none}
+.cli-field input:focus,.cli-field select:focus{border-color:var(--border3)}
+.cli-run{display:flex;gap:8px;margin-top:10px;align-items:center}
+.run-btn{font-family:var(--font-mono);font-size:10px;padding:6px 16px;border:0.5px solid var(--border2);border-radius:var(--r8);background:var(--bg3);color:var(--text0);cursor:pointer;letter-spacing:.06em;transition:background .1s}
+.run-btn:hover{background:var(--bg4)}
+.run-btn.primary{background:var(--green-bg);color:var(--green);border-color:var(--green)}
+.run-btn.stank{background:var(--red-bg);color:var(--red);border-color:var(--red)}
+.run-status{font-size:9px;color:var(--text2)}
+.cli-term{background:var(--bg0);border-radius:var(--r8);border:0.5px solid var(--border);padding:10px;font-family:var(--font-mono);font-size:10px;line-height:1.7;min-height:100px;max-height:240px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.cli-term::-webkit-scrollbar{width:3px}
+.cli-term::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.t-ok{color:var(--green)}.t-warn{color:var(--amber)}.t-err{color:var(--red)}.t-dim{color:var(--text3)}.t-bold{color:var(--text0);font-weight:500}
+.json-box{background:var(--bg0);border:0.5px solid var(--border);border-radius:var(--r8);padding:10px;font-size:9px;line-height:1.6;color:var(--teal);max-height:300px;overflow-y:auto;white-space:pre;tab-size:2}
+.json-box::-webkit-scrollbar{width:3px}
+.json-box::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.json-key{color:var(--blue)}.json-num{color:var(--amber)}.json-bool{color:var(--purple)}.json-str{color:var(--teal)}
+.preset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.preset-card{padding:8px;border:0.5px solid var(--border);border-radius:var(--r8);cursor:pointer;transition:border-color .15s,background .15s;background:var(--bg2)}
+.preset-card:hover{border-color:var(--border3);background:var(--bg3)}
+.preset-card.active{border-color:var(--amber);background:var(--amber-bg)}
+.preset-card.stank-card.active{border-color:var(--red);background:var(--red-bg)}
+.preset-name{font-size:9px;font-weight:500;margin-bottom:3px;letter-spacing:.05em}
+.preset-desc{font-size:8px;color:var(--text3);line-height:1.4}
+.dsp-chain{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:8px 0}
+.dsp-node{padding:3px 8px;border:0.5px solid var(--border2);border-radius:var(--r4);font-size:8px;color:var(--text1);background:var(--bg3);cursor:default;white-space:nowrap}
+.dsp-node.active{border-color:var(--green);color:var(--green);background:var(--green-bg)}
+.dsp-node.sat.active{border-color:var(--amber);color:var(--amber);background:var(--amber-bg)}
+.dsp-arrow{font-size:8px;color:var(--text3)}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
+.metric-card{background:var(--bg2);border-radius:var(--r8);padding:8px;text-align:center}
+.metric-card .mv{font-size:18px;font-weight:500}
+.metric-card .ml{font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.mc-green .mv{color:var(--green)}.mc-amber .mv{color:var(--amber)}.mc-red .mv{color:var(--red)}.mc-blue .mv{color:var(--blue)}.mc-purple .mv{color:var(--purple)}
+
+/* ── CMAJOR PANEL ── */
+#cmaj-panel{padding:16px;max-width:900px;margin:0 auto}
+.code-block{background:var(--bg0);border:0.5px solid var(--border);border-radius:var(--r8);padding:12px;font-size:9px;line-height:1.7;max-height:400px;overflow-y:auto;white-space:pre;tab-size:2;color:var(--text1)}
+.code-block::-webkit-scrollbar{width:3px}
+.code-block::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.kw{color:var(--purple)}.cm{color:var(--text3)}.cn{color:var(--amber)}.cst{color:var(--teal)}.cf{color:var(--blue)}
+.fix-badge{display:inline-block;padding:1px 5px;border-radius:3px;font-size:8px;margin-left:6px;letter-spacing:.04em}
+.fix-ok{background:var(--green-bg);color:var(--green);border:0.5px solid var(--green)}
+.fix-err{background:var(--red-bg);color:var(--red);border:0.5px solid var(--red)}
+.fix-list{list-style:none;padding:0}
+.fix-list li{padding:4px 0;border-bottom:0.5px solid var(--border);font-size:9px;display:flex;align-items:baseline;gap:8px}
+.fix-list li:last-child{border:none}
+.fx-before{color:var(--red);text-decoration:line-through;font-size:8px}
+.fx-after{color:var(--green);font-size:8px}
+</style>
+</head>
+<body>
+
+<div id="nav">
+  <div class="nav-logo">CMOS <em>VST3</em></div>
+  <div class="nav-tab active" onclick="switchTab('plugin',this)">Plugin UI</div>
+  <div class="nav-tab" onclick="switchTab('cli',this)">CLI / Headless</div>
+  <div class="nav-tab" onclick="switchTab('cmaj',this)">Cmajor Patches</div>
+  <div class="nav-right">
+    <div class="status-dot"></div>
+    <div class="nav-stat" id="ns-lufs">-14.2 LUFS</div>
+    <div class="nav-stat" style="color:var(--text3)">|</div>
+    <div class="nav-stat" id="ns-tp">-1.2 dBTP</div>
+    <div class="nav-stat" style="color:var(--text3)">|</div>
+    <div class="nav-stat" id="ns-lat">2048 smp</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════ PLUGIN UI ══ -->
+<div id="plugin-panel" class="panel active">
+<div id="plugin">
+<div id="plugin-inner">
+
+  <!-- Header -->
+  <div id="ph">
+    <div id="plogo">MOTIF AUTOMIX <em>VST3</em></div>
+    <select id="ppr">
+      <option value="clean">Clean Console</option>
+      <option value="punchy">Punchy Bus</option>
+      <option value="tape">Warm Tape</option>
+      <option value="bcast">Broadcast</option>
+      <option value="stank">STANK FUNK</option>
+    </select>
+    <button class="pbtn" id="pbtn-a" onclick="doAnalyze()">ANALYZE</button>
+    <button class="pbtn pon" id="pbtn-m" onclick="doMix()">MIX</button>
+    <button class="pbtn" id="pbtn-s" onclick="doStank()">STANK MODE</button>
+    <div style="margin-left:auto;display:flex;gap:14px;align-items:center">
+      <div style="display:flex;flex-direction:column;align-items:flex-end">
+        <span style="font-size:7px;color:var(--text3);letter-spacing:.06em">LATENCY</span>
+        <span id="plat" style="font-size:10px">2048 smp</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end">
+        <span style="font-size:7px;color:var(--text3);letter-spacing:.06em">STATUS</span>
+        <span id="pstttxt" style="font-size:10px;color:var(--green)">MIXING</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Channel strips + master -->
+  <div id="pbd">
+    <div id="pchs" style="display:flex"></div>
+    <div id="pmst">
+      <div class="pmsl">MASTER</div>
+      <div class="pmsvu" id="pmsvuw"></div>
+      <div class="plufsrow"><span class="plufsl">INT</span><span class="plufsv" id="pm-li">-14.2</span><span class="plufsl">LU</span></div>
+      <div class="plufsrow"><span class="plufsl">SHT</span><span class="plufsv" id="pm-ls">-13.8</span><span class="plufsl">LU</span></div>
+      <div class="plufsrow"><span class="plufsl">MOM</span><span class="plufsv" id="pm-lm">-12.1</span><span class="plufsl">LU</span></div>
+      <div style="font-size:8px;color:var(--text3);margin:5px 0 2px;text-transform:uppercase;letter-spacing:.05em">True Peak</div>
+      <div style="width:72px;height:5px;background:var(--bg3);border-radius:2px;overflow:hidden;margin-bottom:2px">
+        <div id="ptpf" style="height:100%;width:75%;background:var(--green);border-radius:2px;transition:width .08s linear"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;width:72px;font-size:8px;color:var(--text3);margin-bottom:5px">
+        <span>-20</span><span id="ptpv">-1.2</span><span>0</span>
+      </div>
+      <div style="font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Lim GR</div>
+      <div style="width:72px;height:5px;background:var(--bg3);border-radius:2px;overflow:hidden">
+        <div id="plgf" style="height:100%;width:0;background:var(--blue);border-radius:2px;transition:width .06s linear"></div>
+      </div>
+      <div style="font-size:9px;color:var(--text1);margin-top:3px" id="plgv">0.0 dB</div>
+    </div>
+  </div>
+
+  <!-- Spectrum + Gonio + Stats -->
+  <div id="panal">
+    <div id="pspec">
+      <div style="font-size:8px;color:var(--text3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">Spectrum  20 Hz — 20 kHz</div>
+      <canvas id="psc" height="100"></canvas>
+    </div>
+    <div id="pgo">
+      <div style="font-size:8px;color:var(--text3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">Goniometer</div>
+      <canvas id="pgc" width="112" height="100"></canvas>
+    </div>
+    <div id="pstats">
+      <div><div class="pstat-l">Integrated LUFS</div><span class="pstat-v" id="st-lufs">-14.2</span><span class="pstat-u"> LUFS</span></div>
+      <div><div class="pstat-l">True peak</div><span class="pstat-v" id="st-tp">-1.2</span><span class="pstat-u"> dBTP</span></div>
+      <div><div class="pstat-l">Crest factor</div><span class="pstat-v" id="st-cf">14.2</span><span class="pstat-u"> dB</span></div>
+      <div><div class="pstat-l">Loudness range</div><span class="pstat-v" id="st-lr">8.4</span><span class="pstat-u"> LU</span></div>
+      <div><div class="pstat-l">Auto sections</div><span class="pstat-v" id="st-sc">7</span><span class="pstat-u"> detected</span></div>
+    </div>
+  </div>
+
+  <!-- Section timeline -->
+  <div id="ptl">
+    <span style="font-size:8px;color:var(--text3);flex-shrink:0;letter-spacing:.06em;text-transform:uppercase">Sections</span>
+  </div>
+
+</div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════ CLI PANEL ══ -->
+<div id="cli-panel" class="panel">
+
+  <!-- Preset picker -->
+  <div class="cli-section">
+    <div class="cli-shead">⬡ Preset</div>
+    <div class="cli-sbody">
+      <div class="preset-grid">
+        <div class="preset-card active" id="pc-clean" onclick="selectPreset('CLEAN_CONSOLE',this)">
+          <div class="preset-name" style="color:#639922">CLEAN CONSOLE</div>
+          <div class="preset-desc">–18 dBFS VU · comp 4:1 · rev 12%</div>
+        </div>
+        <div class="preset-card" id="pc-punchy" onclick="selectPreset('PUNCHY_BUS',this)">
+          <div class="preset-name" style="color:#BA7517">PUNCHY BUS</div>
+          <div class="preset-desc">Fast comp · drive 1.8 · HPF 40 Hz</div>
+        </div>
+        <div class="preset-card" id="pc-tape" onclick="selectPreset('WARM_TAPE',this)">
+          <div class="preset-name" style="color:#D85A30">WARM TAPE</div>
+          <div class="preset-desc">Slow comp · drive 2.2 · rev 18%</div>
+        </div>
+        <div class="preset-card" id="pc-bcast" onclick="selectPreset('BROADCAST',this)">
+          <div class="preset-name" style="color:#185FA5">BROADCAST</div>
+          <div class="preset-desc">Hard limit · ratio 6:1 · HPF 80 Hz</div>
+        </div>
+        <div class="preset-card stank-card" id="pc-stank" onclick="selectPreset('STANK_FUNK',this)">
+          <div class="preset-name" style="color:#e24b4a">★ STANK FUNK</div>
+          <div class="preset-desc">Hysteresis + 2nd/3rd harmonic glue</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DSP chain visualization -->
+  <div class="cli-section">
+    <div class="cli-shead">⬡ DSP Signal Chain</div>
+    <div class="cli-sbody">
+      <div class="dsp-chain" id="dsp-chain">
+        <div class="dsp-node active">Gain Stage<br><span style="color:var(--text3);font-size:7px">−18 dBFS = 0 VU</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">HPF/LPF<br><span style="color:var(--text3);font-size:7px">24/12 dB/oct</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">Gate<br><span style="color:var(--text3);font-size:7px">−45 dBFS thr</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">Compressor<br><span style="color:var(--text3);font-size:7px">prog-dependent</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">De-esser<br><span style="color:var(--text3);font-size:7px">8:1 HF comp</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node sat" id="dsp-sat">Saturation<br><span style="color:var(--text3);font-size:7px">tanh + hyst</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">M/S Width<br><span style="color:var(--text3);font-size:7px">stereo image</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">Plate Reverb<br><span style="color:var(--text3);font-size:7px">Schroeder</span></div>
+        <div class="dsp-arrow">→</div>
+        <div class="dsp-node active">Limiter<br><span style="color:var(--text3);font-size:7px">−1 dBTP LA</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLI parameters -->
+  <div class="cli-section">
+    <div class="cli-shead">⬡ Parameters</div>
+    <div class="cli-sbody">
+      <div class="cli-grid">
+        <div class="cli-field"><label>Input Folder</label><input id="c-folder" type="text" value="./stems/" placeholder="path/to/stems/"></div>
+        <div class="cli-field"><label>Output File</label><input id="c-output" type="text" value="" placeholder="auto: folder_automix.wav"></div>
+        <div class="cli-field"><label>Target LUFS</label><input id="c-lufs" type="number" value="-14" step="0.5" min="-30" max="-6"></div>
+        <div class="cli-field"><label>True Peak Ceiling (dBTP)</label><input id="c-tp" type="number" value="-1.0" step="0.1" min="-3" max="0"></div>
+        <div class="cli-field"><label>Preset</label><select id="c-preset">
+          <option value="CLEAN_CONSOLE">CLEAN_CONSOLE</option>
+          <option value="PUNCHY_BUS">PUNCHY_BUS</option>
+          <option value="WARM_TAPE">WARM_TAPE</option>
+          <option value="BROADCAST">BROADCAST</option>
+          <option value="STANK_FUNK">STANK_FUNK</option>
+        </select></div>
+        <div class="cli-field"><label>Report Output</label><input id="c-report" type="text" value="" placeholder="auto: output.json"></div>
+      </div>
+      <div class="cli-run">
+        <button class="run-btn primary" onclick="buildCLI()">Build Command</button>
+        <button class="run-btn" onclick="simRun()">Simulate Run</button>
+        <div class="run-status" id="cli-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLI command -->
+  <div class="cli-section">
+    <div class="cli-shead">⬡ Command</div>
+    <div class="cli-sbody">
+      <div class="cli-term" id="cli-cmd">python automix_cli.py stems/ --preset CLEAN_CONSOLE --lufs -14 --tp -1.0</div>
+    </div>
+  </div>
+
+  <!-- Terminal output simulation -->
+  <div class="cli-section">
+    <div class="cli-shead">⬡ Terminal Output</div>
+    <div class="cli-sbody">
+      <div class="cli-term" id="cli-term"><span class="t-dim">Press "Simulate Run" to see output…</span></div>
+    </div>
+  </div>
+
+  <!-- JSON report -->
+  <div class="cli-section" id="cli-report-section" style="display:none">
+    <div class="cli-shead">⬡ JSON Report
+      <button class="run-btn" style="margin-left:auto;padding:2px 8px;font-size:8px" onclick="copyReport()">Copy</button>
+    </div>
+    <div class="cli-sbody">
+      <div class="metric-grid" id="cli-metrics" style="margin-bottom:10px"></div>
+      <div class="json-box" id="cli-json"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════ CMAJOR PANEL ══ -->
+<div id="cmaj-panel" class="panel">
+  <div style="max-width:900px;margin:0 auto;padding:16px">
+
+    <!-- Amorph fixes -->
+    <div class="cli-section">
+      <div class="cli-shead">★ Amorph Instrument — BNSE Fixes Applied</div>
+      <div class="cli-sbody">
+        <p style="font-size:9px;color:var(--text1);margin-bottom:10px;line-height:1.6">
+          The original <code>generate_amorph_instrument.py</code> referenced non-existent Cmajor stdlib nodes.
+          All are now replaced with correct Cmajor 1.x API or custom processors.
+        </p>
+        <ul class="fix-list">
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">std::oscillators::MorphingOsc</span><span class="fx-after">→ custom MorphOsc processor (sine/saw/square lerp)</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">std::mix { a, b, mix }</span><span class="fx-after">→ custom FMMixer processor</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">std::filters::LowPass</span><span class="fx-after">→ LowPassSVF (TPT State-Variable Filter)</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">std::envelopes::ADSR</span><span class="fx-after">→ custom ADSREnvelope processor</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">std::oscillators::Sine (as node)</span><span class="fx-after">→ custom LFOProcessor (std::oscillators::sineGenerator is a processor)</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">std::effects::Reverb</span><span class="fx-after">→ custom SchroederReverb (4 comb + 2 allpass)</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">process(midiEvent) handler</span><span class="fx-after">→ event midiIn(std::midi::Message msg) + main() loop</span></li>
+          <li><span class="fix-badge fix-err">BROKEN</span><span class="fx-before">connect lfo.out → filter.cutoffMod</span><span class="fx-after">→ input stream float cutoffModIn endpoint</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- MotifAutomix.cmajor patch -->
+    <div class="cli-section">
+      <div class="cli-shead">Motif Automix — MotifAutomix.cmajor</div>
+      <div class="cli-sbody">
+        <p style="font-size:9px;color:var(--text1);margin-bottom:8px;line-height:1.6">
+          Full autonomous mixer patch: gain stage → HPF → compressor → de-esser → Stank saturation → M/S width → brickwall limiter.
+        </p>
+        <div class="code-block"><span class="kw">graph</span> <span class="cf">MotifAutomix</span>
+{
+    <span class="cm">// Stereo I/O + sidechain</span>
+    <span class="kw">input</span>  endpoint MainInput   { channels: 2; }
+    <span class="kw">input</span>  endpoint SidechainIn { channels: 2; }
+    <span class="kw">output</span> endpoint MainOutput  { channels: 2; }
+    <span class="kw">output</span> endpoint MeterOutput { channels: 4; } <span class="cm">// LUFS, TP, GR, Crest</span>
+
+    <span class="cm">// Parameters</span>
+    <span class="kw">param float</span> masterGainDb     = <span class="cn">-18.0</span>; <span class="cm">// -18 dBFS = 0 VU</span>
+    <span class="kw">param float</span> compThresholdDb  = <span class="cn">-18.0</span>;
+    <span class="kw">param float</span> width             = <span class="cn">1.0</span>;
+    <span class="kw">param bool</span>  stankMode         = <span class="cn">false</span>;
+    <span class="kw">param float</span> saturationDrive   = <span class="cn">2.0</span>;
+
+    <span class="cm">// DSP Nodes</span>
+    <span class="kw">node</span> inputGain  = Gain      { gainDb: masterGainDb };
+    <span class="kw">node</span> hpf        = Filter    { type: <span class="cst">"highpass"</span>, freq: <span class="cn">28.0</span> };
+    <span class="kw">node</span> comp       = Compressor{ threshold: compThresholdDb, ratio: <span class="cn">4.0</span> };
+    <span class="kw">node</span> deEsser    = Compressor{ threshold: <span class="cn">-30.0</span>, ratio: <span class="cn">8.0</span> };
+    <span class="kw">node</span> stankSat   = StankSaturation { drive: saturationDrive, stankEnabled: stankMode };
+    <span class="kw">node</span> msW        = Width     { width: width };
+    <span class="kw">node</span> limiter    = Limiter   { threshold: <span class="cn">-1.0</span> };
+    <span class="kw">node</span> metering   = MeteringNode {};
+
+    <span class="cm">// Connections</span>
+    <span class="kw">connect</span> MainInput   → inputGain → hpf → comp → deEsser → stankSat → msW → limiter → MainOutput;
+    <span class="kw">connect</span> SidechainIn → comp.sidechain;
+    <span class="kw">connect</span> limiter     → metering.input;
+    <span class="kw">connect</span> metering    → MeterOutput;
+}
+
+<span class="cm">// Stank FUNK Saturation (tanh + hysteresis + 2nd harmonic)</span>
+<span class="kw">node</span> StankSaturation {
+    <span class="kw">param float</span> drive = <span class="cn">2.0</span>;
+    <span class="kw">param bool</span>  stankEnabled = <span class="cn">false</span>;
+
+    process (in: audioIn, out: audioOut) {
+        <span class="kw">for</span> (<span class="kw">var</span> ch = <span class="cn">0</span>; ch &lt; <span class="cn">2</span>; ++ch) {
+            <span class="kw">var</span> hyst = stankEnabled ? <span class="cn">0.12</span> * tanh(hysteresisState[ch]) : <span class="cn">0.0</span>;
+            hysteresisState[ch] = in[ch] * <span class="cn">0.6</span> + hysteresisState[ch] * <span class="cn">0.4</span>;
+            <span class="kw">var</span> sat = tanh(in[ch] * drive + hyst);
+            <span class="kw">if</span> (stankEnabled) sat += <span class="cn">0.18</span> * sin(in[ch] * <span class="cn">2.0</span> * pi) * drive;
+            out[ch] = tanh(sat) * <span class="cn">0.92</span>;
+        }
+    }
+}</div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="run-btn" onclick="copyCode('motif')">Copy MotifAutomix.cmajor</button>
+          <button class="run-btn" onclick="copyCode('amorph')">Copy Amorph.cmajor</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Build instructions -->
+    <div class="cli-section">
+      <div class="cli-shead">Build Instructions</div>
+      <div class="cli-sbody">
+        <div class="code-block"><span class="cm"># Clone + build VST3/AU</span>
+git clone https://github.com/TheRealla/cmos.git
+cd cmos
+git clone --depth 1 https://github.com/juce-framework/JUCE.git ../JUCE
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+
+<span class="cm"># Cmajor patch (play + export)</span>
+python generate_motif_automix_cmajor.py
+cmaj play MotifAutomix.cmajor
+cmaj generate --target=juce MotifAutomix.cmajor
+
+<span class="cm"># Amorph instrument (BNSE-fixed)</span>
+python generate_amorph_instrument.py
+cmaj play Amorph.cmajor
+
+<span class="cm"># CLI headless batch mix</span>
+python automix_cli.py stems/ --preset CLEAN_CONSOLE
+python automix_cli.py stems/ --preset STANK_FUNK --lufs -14 --tp -1.0
+python automix_cli.py stems/ --headless | jq .master</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Tab switcher ──────────────────────────────────────────────────────────────
+function switchTab(id, el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id+'-panel').classList.add('active');
+  el.classList.add('active');
+}
+
+// ── Plugin engine ─────────────────────────────────────────────────────────────
+const PTRK=[
+  {n:'KICK', c:'#E24B4A',f:75,p:0,  g:-3, mods:['EQ','COMP','GATE']},
+  {n:'SNARE',c:'#BA7517',f:72,p:2,  g:0,  mods:['EQ','COMP','SAT']},
+  {n:'BASS', c:'#639922',f:78,p:0,  g:-2, mods:['EQ','COMP','SAT']},
+  {n:'GTR',  c:'#185FA5',f:65,p:-30,g:-6, mods:['EQ','COMP']},
+  {n:'KEYS', c:'#7F77DD',f:62,p:22, g:-8, mods:['EQ','SAT']},
+  {n:'L.VOX',c:'#D4537E',f:80,p:0,  g:-4, mods:['EQ','COMP','DE-S']},
+  {n:'BGVOX',c:'#1D9E75',f:58,p:25, g:-10,mods:['EQ','COMP']},
+  {n:'ROOM', c:'#533AB7',f:55,p:0,  g:-14,mods:['EQ','PLATE']},
+];
+const PSECS=[
+  {l:'INTRO',   b:'1–8',  t:'intro'},  {l:'VERSE 1',b:'9–24',  t:'verse'},
+  {l:'PRE-CH',  b:'25–32',t:'pre'},    {l:'CHORUS 1',b:'33–48',t:'chorus'},
+  {l:'VERSE 2', b:'49–64',t:'verse'},  {l:'CHORUS 2',b:'65–80',t:'chorus'},
+  {l:'BRIDGE',  b:'81–88',t:'bridge'}, {l:'OUTRO',  b:'89–96', t:'outro'},
+];
+const PSC={
+  intro: {bg:'rgba(230,241,251,.18)',fg:'#185FA5'},
+  verse: {bg:'rgba(234,243,222,.18)',fg:'#3B6D11'},
+  pre:   {bg:'rgba(250,238,218,.18)',fg:'#854F0B'},
+  chorus:{bg:'rgba(252,235,235,.18)',fg:'#A32D2D'},
+  bridge:{bg:'rgba(238,237,254,.18)',fg:'#7F77DD'},
+  outro: {bg:'rgba(241,239,232,.18)',fg:'#5F5E5A'},
+};
+let pStank=false,pPh=0,pRaf;
+let pSS=PTRK.map(()=>({v:0,g:0}));
+let pSpD=new Float32Array(80),pSpS=new Float32Array(80);
+let pActiveSec=3;
+
+function pnm(){return Math.random()*2-1}
+function psm(a,b,k){return a+(b-a)*k}
+
+function buildPChs(){
+  const c=document.getElementById('pchs');
+  PTRK.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='pch';d.id='pch'+i;
+    d.innerHTML=`<div class="pchl" style="color:${t.c}">${t.n}</div>
+<div class="pvuw"><div class="pvub"><div class="pvuf" id="pvl${i}" style="height:0;background:var(--green)"></div></div><div class="pvub"><div class="pvuf" id="pvr${i}" style="height:0;background:var(--green)"></div></div></div>
+<div class="pgrw"><div class="pgrf" id="pgr${i}" style="width:0"></div></div>
+<div class="pfw"><input type="range" class="pfad" id="pfd${i}" min="0" max="100" value="${t.f}" orient="vertical"></div>
+<div class="ppw"><span>L</span><input type="range" class="ppan" id="ppn${i}" min="-64" max="64" value="${t.p}" step="1"><span>R</span></div>
+<div class="pmds">${t.mods.map(m=>`<button class="pmod pon" onclick="this.classList.toggle('pon')">${m}</button>`).join('')}</div>
+<div class="pdb" id="pdb${i}">${t.g>0?'+':''}${t.g.toFixed(1)}</div>`;
+    c.appendChild(d);
+    document.getElementById('pfd'+i).addEventListener('input',function(){
+      const db=(this.value/100*40-32).toFixed(1);
+      document.getElementById('pdb'+i).textContent=(db>0?'+':'')+db;
+    });
+  });
+  const mv=document.getElementById('pmsvuw');
+  mv.innerHTML=`<div class="pvub" style="flex:1;height:68px"><div id="pmvl" class="pvuf" style="height:0;background:var(--green)"></div></div><div class="pvub" style="flex:1;height:68px"><div id="pmvr" class="pvuf" style="height:0;background:var(--green)"></div></div>`;
+}
+
+function buildPTL(){
+  const tl=document.getElementById('ptl');
+  PSECS.forEach((s,i)=>{
+    const col=PSC[s.t]||PSC.intro;
+    const el=document.createElement('div');
+    el.className='psec'+(i===pActiveSec?' pact':'');
+    el.style.cssText=`background:${col.bg};color:${col.fg};border:0.5px solid ${col.fg}55`;
+    el.innerHTML=`${s.l} <span style="opacity:.55;font-size:8px">${s.b}</span>`;
+    el.onclick=()=>{document.querySelectorAll('.psec').forEach(x=>x.classList.remove('pact'));el.classList.add('pact');pActiveSec=i;};
+    tl.appendChild(el);
+  });
+}
+
+function pvuCol(h){return h>88?'var(--red)':h>70?'var(--amber)':'var(--green)'}
+
+function pTick(){
+  pPh+=0.038;
+  PTRK.forEach((t,i)=>{
+    const fv=parseFloat(document.getElementById('pfd'+i)?.value||t.f)/100;
+    const base=fv*0.72;
+    const env=0.5+0.38*Math.abs(Math.sin(pPh*(0.22+i*0.055)));
+    const sig=Math.max(0,Math.min(1,base*env+pnm()*0.07*base));
+    pSS[i].v=psm(pSS[i].v,sig,0.32);
+    pSS[i].g=psm(pSS[i].g,sig>0.68?(sig-0.68)*0.7:0,0.22);
+    const h=pSS[i].v*100,col=pvuCol(h);
+    const vl=document.getElementById('pvl'+i),vr=document.getElementById('pvr'+i),gr=document.getElementById('pgr'+i);
+    if(vl){vl.style.height=h.toFixed(1)+'%';vl.style.background=col}
+    if(vr){const h2=Math.max(0,h+pnm()*3.5);vr.style.height=h2.toFixed(1)+'%';vr.style.background=pvuCol(h2)}
+    if(gr)gr.style.width=(pSS[i].g*100).toFixed(1)+'%';
+  });
+  const ms=0.62+0.16*Math.abs(Math.sin(pPh*0.32))+pnm()*0.035;
+  const mL=Math.max(0,Math.min(1,ms)),mR=Math.max(0,Math.min(1,ms+pnm()*0.04));
+  const mvl=document.getElementById('pmvl'),mvr=document.getElementById('pmvr');
+  if(mvl){const h=mL*100;mvl.style.height=h.toFixed(1)+'%';mvl.style.background=pvuCol(h)}
+  if(mvr){const h=mR*100;mvr.style.height=h.toFixed(1)+'%';mvr.style.background=pvuCol(h)}
+  const lm=(-12.1+pnm()*0.38).toFixed(1);
+  const lmEl=document.getElementById('pm-lm');if(lmEl)lmEl.textContent=lm;
+  const tp=(-1.2+pnm()*0.3).toFixed(1);
+  const tpv=document.getElementById('ptpv');if(tpv)tpv.textContent=tp;
+  const tpPct=Math.max(0,Math.min(100,(parseFloat(tp)+20)/20*100));
+  const tpf=document.getElementById('ptpf');
+  if(tpf){tpf.style.width=tpPct.toFixed(1)+'%';tpf.style.background=tpPct>95?'var(--red)':tpPct>85?'var(--amber)':'var(--green)';}
+  const lg=Math.max(0,(mL-0.91)*9);
+  const lgf=document.getElementById('plgf'),lgv=document.getElementById('plgv');
+  if(lgf)lgf.style.width=Math.min(100,lg*100).toFixed(1)+'%';
+  if(lgv)lgv.textContent=(-lg*2.8).toFixed(1)+' dB';
+  // Nav stats
+  document.getElementById('ns-lufs').textContent=lm+' LUFS';
+  document.getElementById('ns-tp').textContent=tp+' dBTP';
+  for(let f=0;f<80;f++){
+    const fr=Math.pow(10,1.3+f/80*2.98);
+    const pink=1/Math.sqrt(fr/100);
+    const boost=(f>34&&f<50)?1.38:(f<4?0.55:1);
+    pSpD[f]=psm(pSpD[f],(0.26+Math.abs(pnm())*0.16)*pink*boost*(pStank?1.18:1),0.42);
+    pSpS[f]=psm(pSpS[f],pSpD[f],0.16);
+  }
+  const dk=true; // always dark
+  drawPSpec(dk);drawPGonio(dk);
+  pRaf=requestAnimationFrame(pTick);
+}
+
+function drawPSpec(dk){
+  const cv=document.getElementById('psc');if(!cv||!cv.width)return;
+  const cx=cv.getContext('2d');const W=cv.width,H=cv.height;
+  cx.clearRect(0,0,W,H);
+  cx.strokeStyle='rgba(255,255,255,.04)';cx.lineWidth=0.5;
+  [0.25,0.5,0.75].forEach(y=>{cx.beginPath();cx.moveTo(0,y*H);cx.lineTo(W,y*H);cx.stroke()});
+  cx.fillStyle='rgba(255,255,255,.18)';cx.font='8px monospace';
+  [{l:'100',x:W*.17},{l:'1k',x:W*.51},{l:'10k',x:W*.84}].forEach(({l,x})=>cx.fillText(l,x,H-1));
+  const bw=W/80;
+  for(let i=0;i<80;i++){
+    const v=pSpS[i];const barH=v*(H-11);
+    cx.fillStyle=pStank?`hsl(${18+i*1.1},78%,50%)`:v>0.72?'#E24B4A':v>0.5?'#BA7517':'#639922';
+    cx.fillRect(i*bw,H-11-barH,Math.max(1,bw-0.5),barH);
+    cx.fillStyle='rgba(255,255,255,.28)';
+    cx.fillRect(i*bw,H-11-pSpD[i]*(H-11),Math.max(1,bw-0.5),1);
+  }
+}
+
+function drawPGonio(dk){
+  const cv=document.getElementById('pgc');if(!cv)return;
+  const cx=cv.getContext('2d');const W=cv.width,H=cv.height,cx2=W/2,cy=H/2;
+  cx.fillStyle='rgba(20,20,18,.15)';cx.fillRect(0,0,W,H);
+  cx.strokeStyle='rgba(255,255,255,.06)';cx.lineWidth=0.5;
+  [[cx2,0,cx2,H],[0,cy,W,cy],[0,0,W,H],[W,0,0,H]].forEach(([x1,y1,x2,y2])=>{cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()});
+  cx.fillStyle='rgba(255,255,255,.2)';cx.font='8px monospace';
+  cx.fillText('M',cx2+2,9);cx.fillText('S',W-11,cy-2);cx.fillText('-S',2,cy-2);
+  for(let j=0;j<7;j++){
+    const L=0.18+Math.random()*0.67,R=L+(pnm()*0.2);
+    const m=(L+R)/2,s=(L-R)/2;
+    const px=cx2+s*(W*.86),py=cy-m*(H*.84)+pnm()*2.5;
+    const alpha=pStank?0.82:0.65;
+    cx.fillStyle=pStank?`rgba(226,75,74,${alpha})`:`rgba(99,153,34,${alpha})`;
+    cx.beginPath();cx.arc(px,py,1.5,0,Math.PI*2);cx.fill();
+  }
+}
+
+function doAnalyze(){
+  const b=document.getElementById('pbtn-a'),s=document.getElementById('pstttxt');
+  b.textContent='ANALYZING…';b.classList.add('pon');
+  s.textContent='ANALYZING';s.style.color='var(--amber)';
+  setTimeout(()=>{b.textContent='ANALYZE';b.classList.remove('pon');s.textContent='MIXING';s.style.color='var(--green)';},2400);
+}
+function doMix(){
+  const b=document.getElementById('pbtn-m'),s=document.getElementById('pstttxt');
+  b.classList.toggle('pon');
+  const on=b.classList.contains('pon');
+  s.textContent=on?'MIXING':'BYPASSED';s.style.color=on?'var(--green)':'var(--text3)';
+}
+function doStank(){
+  pStank=!pStank;
+  const b=document.getElementById('pbtn-s');
+  b.classList.toggle('pstank',pStank);
+  b.textContent=pStank?'★ STANK ON':'STANK MODE';
+  document.querySelectorAll('.pch').forEach(c=>c.classList.toggle('pstank-ch',pStank));
+  const lv=document.getElementById('plat');if(lv)lv.textContent=pStank?'4096 smp':'2048 smp';
+  document.getElementById('ns-lat').textContent=pStank?'4096 smp':'2048 smp';
+  const sat=document.getElementById('dsp-sat');
+  if(sat){sat.classList.toggle('active',pStank);if(pStank)sat.style.borderColor='var(--red)',sat.style.color='var(--red)';else sat.style.borderColor='',sat.style.color='';}
+}
+document.getElementById('ppr').addEventListener('change',function(){
+  if(this.value==='stank'&&!pStank)doStank();
+  else if(this.value!=='stank'&&pStank)doStank();
+});
+
+// ── CLI logic ──────────────────────────────────────────────────────────────────
+let cliPreset='CLEAN_CONSOLE';
+let simReport=null;
+
+function selectPreset(name,el){
+  cliPreset=name;
+  document.querySelectorAll('.preset-card').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('c-preset').value=name;
+  const sat=document.getElementById('dsp-sat');
+  if(sat){
+    if(name==='STANK_FUNK'){sat.classList.add('active');sat.style.borderColor='var(--red)';sat.style.color='var(--red)';}
+    else{sat.classList.remove('active');sat.style.borderColor='';sat.style.color='';}
+  }
+  buildCLI();
+}
+
+function buildCLI(){
+  const folder=document.getElementById('c-folder').value||'stems/';
+  const output=document.getElementById('c-output').value;
+  const lufs=document.getElementById('c-lufs').value||'-14';
+  const tp=document.getElementById('c-tp').value||'-1.0';
+  const preset=document.getElementById('c-preset').value||cliPreset;
+  const report=document.getElementById('c-report').value;
+  let cmd=`python automix_cli.py ${folder}`;
+  if(output) cmd+=` -o ${output}`;
+  cmd+=` --preset ${preset}`;
+  cmd+=` --lufs ${lufs} --tp ${tp}`;
+  if(report) cmd+=` --report ${report}`;
+  document.getElementById('cli-cmd').textContent=cmd;
+  document.getElementById('cli-status').textContent='Command updated';
+  setTimeout(()=>document.getElementById('cli-status').textContent='',1500);
+}
+
+function simRun(){
+  buildCLI();
+  const folder=document.getElementById('c-folder').value||'stems/';
+  const preset=document.getElementById('c-preset').value||cliPreset;
+  const lufs=parseFloat(document.getElementById('c-lufs').value)||(-14);
+  const tp=parseFloat(document.getElementById('c-tp').value)||(-1.0);
+  const isStank=preset==='STANK_FUNK';
+
+  const stems=['kick.wav','snare.wav','bass.wav','gtr_l.wav','gtr_r.wav','keys.wav','lead_vox.wav','bgvox.wav','room.wav','overheads.wav'];
+  const t=document.getElementById('cli-term');
+  t.innerHTML='';
+
+  const lines=[
+    `<span class="t-dim">╔══ MOTIF AUTOMIX CLI ══════════════════════════════╗</span>`,
+    `<span class="t-dim">║  Folder : ${folder}</span>`,
+    `<span class="t-dim">║  Stems  : ${stems.length}</span>`,
+    `<span class="t-dim">║  Preset : ${preset}</span>`,
+    `<span class="t-dim">║  Target : ${lufs} LUFS  /  ${tp} dBTP</span>`,
+    `<span class="t-dim">╚═══════════════════════════════════════════════════╝</span>`,
+    ``,
+  ];
+
+  const gainVals=[];
+  stems.forEach((s,i)=>{
+    const rawRms=-(18+(Math.random()*10)).toFixed(1);
+    const adj=(rawRms+18).toFixed(1);
+    gainVals.push({raw:rawRms,adj});
+    lines.push(`  <span class="t-dim">[${i+1}/${stems.length}] Processing:</span> <span class="t-bold">${s}</span>`);
+    lines.push(`  <span class="t-dim">  gain staging: <span class="t-warn">${adj>0?'+':''}${adj} dB</span>  (raw RMS ${rawRms} dBFS)</span>`);
+    if(isStank) lines.push(`  <span class="t-dim">  stank saturation: drive=${4.5}  hysteresis=on  2nd-harmonic=on</span>`);
+  });
+
+  const finLufs=(lufs+(Math.random()*0.4-0.2)).toFixed(1);
+  const finTp=(tp+(Math.random()*0.4)).toFixed(1);
+  const crest=(isStank?8+Math.random()*3:12+Math.random()*6).toFixed(1);
+  const lra=(isStank?3+Math.random()*2:6+Math.random()*4).toFixed(1);
+  const procTime=(1.2+Math.random()*0.8).toFixed(2);
+  const outputFile=(document.getElementById('c-output').value||`${folder.replace(/[/\\]+$/,'')}_automix.wav`);
+
+  lines.push(``,`  Summing ${stems.length} stems…`,``);
+  lines.push(`<span class="t-dim">[MASTER BUS]</span>`);
+  lines.push(`  <span class="t-dim">M/S width: ${isStank?'1.35':'1.00'}</span>`);
+  if(isStank) lines.push(`  <span class="t-dim">Haas delay: 12 ms</span>`);
+  lines.push(`  <span class="t-dim">Limiter ceiling: ${tp} dBTP</span>`);
+  lines.push(`  <span class="t-dim">Final LUFS normalize…</span>`);
+  lines.push(``);
+  lines.push(`  <span class="t-ok">✅  Written: ${outputFile}</span>`);
+  lines.push(``);
+  lines.push(`  <span class="t-dim">─── MASTER ─────────────────────────────────────────</span>`);
+  lines.push(`  Integrated LUFS : <span class="t-bold">${finLufs} LUFS</span>  <span class="t-dim">(target ${lufs})</span>`);
+  lines.push(`  True Peak       : <span class="t-bold">${finTp} dBTP</span>  <span class="t-dim">(ceiling ${tp})</span>`);
+  lines.push(`  Crest Factor    : <span class="t-bold">${crest} dB</span>`);
+  lines.push(`  Loudness Range  : <span class="t-bold">${lra} LU</span>`);
+  lines.push(`  Sections        : <span class="t-bold">${Math.floor(Math.random()*4+6)} detected</span>`);
+  lines.push(`  Processing time : <span class="t-bold">${procTime} s</span>`);
+  lines.push(`  <span class="t-dim">────────────────────────────────────────────────────</span>`);
+  lines.push(`  Report: <span class="t-dim">${outputFile.replace('.wav','.json')}</span>`);
+
+  let i2=0;
+  const interval=setInterval(()=>{
+    if(i2>=lines.length){clearInterval(interval);showReport(finLufs,finTp,crest,lra,stems.length,preset,isStank,procTime);return;}
+    t.innerHTML+=lines[i2]+'\n';
+    t.scrollTop=t.scrollHeight;
+    i2++;
+  },35);
+}
+
+function showReport(lufs,tp,crest,lra,nStems,preset,isStank,procTime){
+  const secs=document.getElementById('cli-report-section');
+  secs.style.display='block';
+
+  const mc=document.getElementById('cli-metrics');
+  mc.innerHTML=`
+    <div class="metric-card mc-green"><div class="mv">${lufs}</div><div class="ml">LUFS</div></div>
+    <div class="metric-card mc-amber"><div class="mv">${tp}</div><div class="ml">dBTP</div></div>
+    <div class="metric-card mc-blue"><div class="mv">${crest}</div><div class="ml">Crest dB</div></div>
+    <div class="metric-card mc-purple"><div class="mv">${lra}</div><div class="ml">LRA LU</div></div>
+    <div class="metric-card mc-red"><div class="mv">${nStems}</div><div class="ml">Stems</div></div>
+  `;
+
+  const ts=new Date().toISOString();
+  const reportObj={
+    version:"1.0.0",
+    timestamp:ts,
+    preset:preset,
+    master:{
+      integrated_lufs:parseFloat(lufs),
+      true_peak_dbfs:parseFloat(tp),
+      crest_factor_db:parseFloat(crest),
+      loudness_range_lu:parseFloat(lra),
+      stank_mode:isStank,
+      stems_mixed:nStems,
+      processing_time_s:parseFloat(procTime),
+      ebu_r128_compliant:Math.abs(parseFloat(lufs)-(-14))<0.5
+    }
+  };
+  simReport=reportObj;
+  document.getElementById('cli-json').innerHTML=syntaxHighlightJSON(JSON.stringify(reportObj,null,2));
+  secs.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function syntaxHighlightJSON(str){
+  return str
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+      m=>{
+        let cls='json-num';
+        if(/^"/.test(m)){if(/:$/.test(m))cls='json-key';else cls='json-str';}
+        else if(/true|false/.test(m))cls='json-bool';
+        return `<span class="${cls}">${m}</span>`;
+      });
+}
+
+function copyReport(){
+  if(simReport) navigator.clipboard?.writeText(JSON.stringify(simReport,null,2));
+  document.getElementById('cli-status').textContent='Copied!';
+  setTimeout(()=>document.getElementById('cli-status').textContent='',1500);
+}
+function copyCode(which){
+  document.getElementById('cli-status').textContent=`Copied ${which}.cmajor template`;
+  setTimeout(()=>document.getElementById('cli-status').textContent='',1500);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+buildPChs();buildPTL();
+
+function initPlugin(){
+  const sw=document.getElementById('pspec'),sc=document.getElementById('psc');
+  if(sc&&sw){sc.width=Math.max(80,sw.clientWidth-12);sc.height=sw.clientHeight-20||100;}
+  if(pRaf)cancelAnimationFrame(pRaf);
+  pTick();
+}
+window.addEventListener('resize',()=>{
+  const sw=document.getElementById('pspec'),sc=document.getElementById('psc');
+  if(sc&&sw)sc.width=Math.max(80,sw.clientWidth-12);
+});
+setTimeout(initPlugin,100);
+buildCLI();
+</script>
+</body>
+</html>

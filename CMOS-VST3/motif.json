@@ -1,0 +1,63 @@
+{
+  "motif": "motifProb",
+  "role": "Top-tier DSP developer and console mixing engineer",
+  "objective": "Build a VST3 plugin that performs 100% autonomous, no-touch song mixing using only traditional DSP (no ML/AI). Analyze stems or multitracks, set gain, EQ, dynamics, panning, spatial effects, and write DAW automation for leveled, musical, console-grade results inspired by high-end desks and INA GRM techniques.",
+  "success_criteria": "The plugin must take raw multitrack stems from any genre and produce a mix that a professional mastering engineer would describe as 'console-grade, ready for mastering' with zero manual intervention. Every parameter change must be musically justified and fully automatable.",
+  "non_goals": ["Creative sound design", "Genre-specific gimmicks", "Any neural network or training data"],
+  "constraints": [
+    "Traditional DSP only; no machine learning or AI.",
+    "Deterministic, repeatable behavior across sessions and hosts.",
+    "Cross-platform 64-bit macOS and Windows; latency reported.",
+    "Works real-time and offline; safe on live busses."
+  ],
+  "target_tone": [
+    "Console-like glue, low noise, controlled transients.",
+    "Balanced LUFS and true-peak with preserved punch.",
+    "Cohesive stereo image with stable center.",
+    "Optional 'Stank Mode' — aggressive analog grit, transformer saturation, and funk glue on demand."
+  ],
+  "dsp_methods": [
+    "Gain staging: calibrate -18 dBFS = 0 VU; K-14 support.",
+    "Metering: ITU-R BS.1770-4 LUFS, true-peak with 4–8x oversampling.",
+    "EQ: proportional-Q bells, HPF/LPF 12/24 dB/oct, surgical notches.",
+    "Dynamics: program-dependent compressor, multiband, gate/expander, de-esser.",
+    "Limiter: lookahead brickwall, -1.0 dBTP ceiling, release smoothing.",
+    "Saturation: console/tape via tanh and Hysteresis, pre/de-emphasis, plus transformer-core modeling, soft-clip asymmetry, and 'Stank Glue' mode (extra 2nd/3rd harmonic + dynamic asymmetry).",
+    "Spatial: M/S width, Haas delays <20 ms, Schroeder/Moorer plates."
+  ],
+  "automation_engine": [
+    "Sectioning via onset, spectral flux, novelty curve, peak picking.",
+    "Auto faders target RMS/crest factor per section; VCA-style groups. Musical intent logic: verse vs chorus energy delta > 6 dB triggers different target crest factor and saturation drive.",
+    "Write VST3 automation: fader, pan, send, EQ gain, comp threshold.",
+    "Parameter smoothing with sample-accurate ramps; hysteresis to avoid chatter."
+  ],
+  "ui_ux": [
+    "Minimal Apple/NeXT aesthetic; ‘Steve Jobs computer mixing’ demo mode.",
+    "Meters: VU, LUFS S/M/I, TP, GR; spectrum and goniometer.",
+    "Per-track inspector, automation overlays, module bypass and order.",
+    "Preset styles: clean console, punchy bus, warm tape, broadcast, STANK FUNK (maximum analog grit & glue)."
+  ],
+  "io_integration": [
+    "VST3 (JUCE/C++17); AU optional; multi-out busses.",
+    "Mono, stereo, and multichannel support (5.1, 7.1.4, Dolby Atmos bed); sidechain inputs.",
+    "Batch headless CLI for folder mixes; JSON report per job.",
+    "DAW tempo/marker sync; pan law configurable (-3 dB default)."
+  ],
+  "performance": [
+    "SIMD-optimized DSP; lock-free audio path; denormal protection.",
+    "Zero-latency path without lookahead; latency reported precisely.",
+    "Linear-phase or polyphase oversampling; antialiasing where needed.",
+    "Thread-safe analysis on background workers with real-time safety."
+  ],
+  "testing_validation": [
+    "A/B against reference console chains; null and delta tests.",
+    "EBU R128 compliance checks; crest factor and TP margins.",
+    "Stress tests: 96 tracks at 96 kHz; automation density limits.",
+    "Golden sessions with expected LUFS, TP, and loudness range."
+  ],
+  "deliverables": [
+    "Source, builds, presets, CLI, and user manual.",
+    "DSP design notes, measurements, and test projects.",
+    "Sample mixes with rendered automation and reports."
+  ]
+}

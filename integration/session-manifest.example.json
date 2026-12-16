@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "session_id": "example-session-001",
+  "created_utc": "2026-12-16T00:00:00Z",
+  "producer": {
+    "name": "Genius Brain Instrument",
+    "version": "0.1.0"
+  },
+  "tempo_bpm": 90.0,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "sample_rate_hz": 44100,
+  "tracks": [
+    {
+      "track_id": "track-001",
+      "name": "Keys",
+      "role": "keys",
+      "midi_file": "midi/keys.mid",
+      "audio_file": "audio/keys.wav",
+      "sha256": {
+        "midi/keys.mid": "REPLACE_WITH_SHA256",
+        "audio/keys.wav": "REPLACE_WITH_SHA256"
+      },
+      "gain_db": 0.0,
+      "pan": 0.0,
+      "suggested_cmos_preset": "Clean Console"
+    }
+  ],
+  "provenance": {
+    "gear": "RECORD_ACTUAL_GEAR",
+    "ledger_verified": false,
+    "notes": "Example only; replace placeholders with generated evidence."
+  }
+}
